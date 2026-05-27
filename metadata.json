@@ -1,0 +1,6 @@
+{
+  "name": "VIORA",
+  "description": "Premium Business Billing & Inventory Management app for smart shop optimization.",
+  "requestFramePermissions": ["camera", "bluetooth", "usb"],
+  "majorCapabilities": []
+}

@@ -1,0 +1,66 @@
+@import "tailwindcss";
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+
+@theme {
+  --font-sans: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  
+  --color-brand: var(--brand-bg);
+  --color-brand-sidebar: var(--sidebar-bg);
+  --color-card-bg: var(--card-bg);
+  --color-card-border: var(--card-border);
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+
+  @keyframes scan-line {
+    0% { transform: translateY(-140px); opacity: 0; }
+    50% { opacity: 1; }
+    100% { transform: translateY(140px); opacity: 0; }
+  }
+
+  @keyframes pulse-emerald {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+}
+
+.animate-scan-line {
+  animation: scan-line 2s linear infinite;
+}
+
+.animate-pulse-subtle {
+  animation: pulse-emerald 3s ease-in-out infinite;
+}
+
+@layer base {
+  :root {
+    --brand-bg: #F8FAFC;
+    --sidebar-bg: #FFFFFF;
+    --card-bg: #FFFFFF;
+    --card-border: rgba(0, 0, 0, 0.05);
+    --text-primary: #0F172A;
+    --text-secondary: #64748B;
+  }
+
+  .dark {
+    --brand-bg: #030711;
+    --sidebar-bg: #070B16;
+    --card-bg: #0A0F1E;
+    --card-border: rgba(255, 255, 255, 0.04);
+    --text-primary: #F1F5F9;
+    --text-secondary: #94A3B8;
+  }
+
+  html, body, #root {
+    @apply h-full antialiased bg-brand text-text-primary transition-colors duration-500;
+  }
+}
+
+/* Custom Hide Scrollbar */
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.hide-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
