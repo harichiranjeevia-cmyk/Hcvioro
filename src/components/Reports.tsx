@@ -1,5 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { collection, query, getDocs, orderBy, Timestamp, where } from '../firebase';
+import { toPng } from 'html-to-image';
+import { jsPDF } from 'jspdf';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { Icons } from '../constants';
 import { motion, AnimatePresence } from 'motion/react';
@@ -14,6 +16,8 @@ export default function Reports() {
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [segmentFilter, setSegmentFilter] = useState('all');
   const [categories, setCategories] = useState<string[]>([]);
+  const [generatingPdf, setGeneratingPdf] = useState(false);
+  const reportRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     fetchData();
@@ -86,6 +90,50 @@ export default function Reports() {
     link.click();
   };
 
+  const downloadPDF = async () => {
+    if (!reportRef.current) return;
+    setGeneratingPdf(true);
+    try {
+      const dataUrl = await toPng(reportRef.current, {
+        quality: 1,
+        pixelRatio: 2,
+        backgroundColor: '#ffffff'
+      });
+
+      const pdf = new jsPDF({
+        orientation: 'portrait',
+        unit: 'px',
+        format: 'a4'
+      });
+
+      const pdfWidth = pdf.internal.pageSize.getWidth();
+      const pdfHeight = pdf.internal.pageSize.getHeight();
+
+      const imgProps = pdf.getImageProperties(dataUrl);
+      const imgWidth = pdfWidth;
+      const imgHeight = (imgProps.height * pdfWidth) / imgProps.width;
+
+      let heightLeft = imgHeight;
+      let position = 0;
+
+      pdf.addImage(dataUrl, 'PNG', 0, position, imgWidth, imgHeight);
+      heightLeft -= pdfHeight;
+
+      while (heightLeft > 0) {
+        position = heightLeft - imgHeight;
+        pdf.addPage();
+        pdf.addImage(dataUrl, 'PNG', 0, position, imgWidth, imgHeight);
+        heightLeft -= pdfHeight;
+      }
+
+      pdf.save(`viora_report_${dateRange.start}_to_${dateRange.end}.pdf`);
+    } catch (err) {
+      console.error('Failed to generate PDF:', err);
+    } finally {
+      setGeneratingPdf(false);
+    }
+  };
+
   return (
     <div className="space-y-10 pb-20 print:p-0">
       <style>{`
@@ -120,6 +168,18 @@ export default function Reports() {
           >
             <Icons.Download size={18} className="text-emerald-500" />
             Export CSV
+          </button>
+          <button 
+            onClick={downloadPDF}
+            disabled={generatingPdf}
+            className="bg-brand-sidebar border border-card-border text-text-primary px-6 py-4 rounded-xl font-black uppercase tracking-widest text-[10px] flex items-center gap-3 hover:bg-emerald-500/10 transition-all shadow-xl active:scale-95 disabled:opacity-50"
+          >
+            {generatingPdf ? (
+              <div className="w-4 h-4 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />
+            ) : (
+              <Icons.FileText size={18} className="text-sky-500" />
+            )}
+            {generatingPdf ? 'Generating...' : 'Download PDF'}
           </button>
         </div>
       </header>
@@ -239,6 +299,114 @@ export default function Reports() {
               )}
             </tbody>
           </table>
+        </div>
+      </div>
+
+      {/* Off-screen Document Layout for html-to-image capture */}
+      <div style={{ position: 'absolute', left: '-9999px', top: '0', pointerEvents: 'none' }} className="print:hidden">
+        <div 
+          ref={reportRef} 
+          style={{ width: '800px', minHeight: '1000px', padding: '48px', backgroundColor: '#ffffff', color: '#111827', fontFamily: 'system-ui, -apple-system, sans-serif' }}
+          className="bg-white text-slate-900 flex flex-col justify-between"
+        >
+          <div>
+            {/* Header branding */}
+            <div className="flex justify-between items-start border-b-2 border-slate-100 pb-6 mb-8">
+              <div>
+                <h1 className="text-2xl font-black text-emerald-600 tracking-tighter uppercase italic leading-none">VIORA RETAIL EDGE</h1>
+                <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-1.5">INTELLIGENCE REPORT SUMMARY</p>
+              </div>
+              <div className="text-right">
+                <h2 className="text-xs font-black text-slate-800 uppercase tracking-widest leading-none">Activity Report</h2>
+                <p className="text-[10px] text-slate-400 font-medium mt-1.5">Date: {new Date().toLocaleDateString('en-GB')}</p>
+                <p className="text-[10px] text-slate-400 font-medium font-mono mt-0.5">Sequence: {dateRange.start} - {dateRange.end}</p>
+              </div>
+            </div>
+
+            {/* Filter tags / metadata */}
+            <div className="grid grid-cols-2 gap-6 bg-slate-50 p-4 rounded-2xl border border-slate-100 mb-6 text-xs">
+              <div>
+                <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest block mb-0.5">FILTER CATEGORY</span>
+                <span className="font-bold text-slate-800 uppercase">{categoryFilter === 'all' ? 'Unified Segments' : categoryFilter}</span>
+              </div>
+              <div>
+                <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest block mb-0.5">FILTER SEGMENT</span>
+                <span className="font-bold text-slate-800 uppercase">
+                  {segmentFilter === 'all' ? 'Global Reach' : segmentFilter === 'high-value' ? 'High Value (₹5000+)' : 'Regular Flow'}
+                </span>
+              </div>
+            </div>
+
+            {/* Financial aggregates */}
+            <div className="grid grid-cols-3 gap-6 mb-8">
+              <div className="bg-emerald-50/50 p-5 rounded-2xl border border-emerald-100">
+                <p className="text-[9px] font-bold text-emerald-700 uppercase tracking-widest">Aggregated Yield</p>
+                <p className="text-xl font-black text-emerald-600 mt-1 italic">₹{totalSales.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+              </div>
+              <div className="bg-slate-50 p-5 rounded-2xl border border-slate-100 font-sans">
+                <p className="text-[9px] font-bold text-slate-500 uppercase tracking-widest">Registered Nodes</p>
+                <p className="text-xl font-black text-slate-800 mt-1 italic">{filteredInvoices.length} Invoices</p>
+              </div>
+              <div className="bg-orange-50/50 p-5 rounded-2xl border border-orange-100">
+                <p className="text-[9px] font-bold text-orange-700 uppercase tracking-widest">Taxation Volume</p>
+                <p className="text-xl font-black text-orange-600 mt-1 italic">₹{totalTax.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+              </div>
+            </div>
+
+            {/* Content Table */}
+            <div className="border border-slate-200 rounded-2xl overflow-hidden mt-6">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200">
+                    <th className="px-5 py-4 text-[9px] font-bold uppercase text-slate-400 tracking-widest">Sequence ID</th>
+                    <th className="px-5 py-4 text-[9px] font-bold uppercase text-slate-400 tracking-widest">Timestamp</th>
+                    <th className="px-5 py-4 text-[9px] font-bold uppercase text-slate-400 tracking-widest">Customer Nodename</th>
+                    <th className="px-5 py-4 text-[9px] font-bold uppercase text-slate-400 tracking-widest text-right">Taxation</th>
+                    <th className="px-5 py-4 text-[9px] font-bold uppercase text-slate-400 tracking-widest text-right">Yield</th>
+                    <th className="px-5 py-4 text-[9px] font-bold uppercase text-slate-400 tracking-widest text-center">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredInvoices.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="px-5 py-12 text-center text-slate-400 font-bold uppercase tracking-widest italic text-[10px]">
+                        No matching transactions found.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredInvoices.map((inv) => (
+                      <tr key={inv.id} className="hover:bg-slate-50/50">
+                        <td className="px-5 py-3">
+                          <span className="font-mono text-[9px] bg-slate-100 font-bold py-1 px-1.5 rounded text-slate-700">#{inv.id.slice(-8).toUpperCase()}</span>
+                        </td>
+                        <td className="px-5 py-3 text-slate-500 font-medium">
+                          {inv.timestamp?.toDate().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
+                        </td>
+                        <td className="px-5 py-3">
+                          <p className="font-bold text-slate-800 uppercase italic">{inv.customerName}</p>
+                          <p className="text-[9px] text-slate-400 font-medium tracking-wide mt-0.5">{inv.customerPhone}</p>
+                        </td>
+                        <td className="px-5 py-3 text-right text-slate-500 font-bold">₹{inv.tax?.toFixed(2)}</td>
+                        <td className="px-5 py-3 text-right font-black text-slate-900">₹{inv.finalTotal?.toFixed(2)}</td>
+                        <td className="px-5 py-3 text-center">
+                          <span className="text-[8px] font-black uppercase bg-emerald-100/50 text-emerald-700 px-2 py-0.5 rounded border border-emerald-100/30">
+                            {inv.status}
+                          </span>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Footer of PDF */}
+          <div className="mt-16 pt-6 border-t border-slate-100 flex justify-between items-center text-[9px] text-slate-400 font-bold tracking-widest uppercase">
+            <span>Powered by VIORA RETAIL ENGINE</span>
+            <span>SECURE SYSTEM ARCHITECTURE</span>
+            <span>Page 1 of 1</span>
+          </div>
         </div>
       </div>
     </div>

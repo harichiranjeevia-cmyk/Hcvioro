@@ -424,9 +424,37 @@ export default function Inventory() {
       <AnimatePresence>
         {showScanner && (
           <BarcodeScanner 
+            products={products}
             onScan={(code) => {
               setFormData(prev => ({ ...prev, barcode: code }));
               validateBarcode(code);
+            }}
+            onAiDetect={(result) => {
+              if (result.matchedProduct) {
+                setFormData({
+                  name: result.matchedProduct.name || '',
+                  category: result.matchedProduct.category || '',
+                  price: String(result.matchedProduct.price || ''),
+                  stock: String(result.matchedProduct.stock || '0'),
+                  barcode: result.matchedProduct.barcode || '',
+                  description: result.matchedProduct.description || '',
+                  loyaltyPoints: String(result.matchedProduct.loyaltyPoints || '0')
+                });
+                setEditId(result.matchedProduct.id);
+                setIsModalOpen(true);
+              } else if (result.detectedDetails) {
+                setFormData({
+                  name: result.detectedDetails.name || '',
+                  category: result.detectedDetails.category || '',
+                  price: String(result.detectedDetails.price || ''),
+                  stock: '10',
+                  barcode: result.detectedDetails.barcode || '',
+                  description: result.detectedDetails.description || '',
+                  loyaltyPoints: '10'
+                });
+                setEditId(null);
+                setIsModalOpen(true);
+              }
             }}
             onClose={() => setShowScanner(false)} 
           />

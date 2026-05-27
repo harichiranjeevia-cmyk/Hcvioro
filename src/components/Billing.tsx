@@ -449,7 +449,24 @@ export default function Billing() {
       <AnimatePresence>
         {showScanner && (
           <BarcodeScanner 
+            products={products}
             onScan={handleBarcodeScan}
+            onAiDetect={(result) => {
+              if (result.matchedProduct) {
+                addToCart(result.matchedProduct);
+                setSearch('');
+              } else if (result.detectedDetails) {
+                const tempProduct = {
+                  id: 'ai-' + Date.now(),
+                  name: `[AI Detected] ${result.detectedDetails.name}`,
+                  price: result.detectedDetails.price || 199,
+                  barcode: result.detectedDetails.barcode || '',
+                  loyaltyPoints: 10
+                };
+                addToCart(tempProduct);
+                setSearch('');
+              }
+            }}
             onClose={() => setShowScanner(false)} 
           />
         )}
