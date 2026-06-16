@@ -8,6 +8,7 @@ import Printer from './components/Printer';
 import Reports from './components/Reports';
 import Settings from './components/Settings';
 import { motion, AnimatePresence } from 'motion/react';
+import { Analytics } from '@vercel/analytics/react';
 
 type Page = 'dashboard' | 'billing' | 'inventory' | 'customers' | 'printer' | 'reports' | 'settings';
 
@@ -43,24 +44,27 @@ export default function App() {
   };
 
   return (
-    <Layout 
-      activePage={currentPage} 
-      onPageChange={setCurrentPage}
-      currentTheme={theme}
-      onToggleTheme={toggleTheme}
-    >
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={currentPage}
-          initial={{ opacity: 0, x: 10 }}
-          animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: -10 }}
-          transition={{ duration: 0.2 }}
-          className="h-full"
-        >
-          {renderPage()}
-        </motion.div>
-      </AnimatePresence>
-    </Layout>
+    <>
+      <Layout 
+        activePage={currentPage} 
+        onPageChange={setCurrentPage}
+        currentTheme={theme}
+        onToggleTheme={toggleTheme}
+      >
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={currentPage}
+            initial={{ opacity: 0, x: 10 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -10 }}
+            transition={{ duration: 0.2 }}
+            className="h-full"
+          >
+            {renderPage()}
+          </motion.div>
+        </AnimatePresence>
+      </Layout>
+      <Analytics />
+    </>
   );
 }
